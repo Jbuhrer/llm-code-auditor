@@ -84,7 +84,9 @@ full design and how it maps to RepoAudit and IRIS.
 2. a **triage** model scores every flag (nothing is discarded, it only ranks),
 3. the strongest **deep-dive** model investigates the top flags with the whole repo
    open and tools in hand, and writes `<out>/report.md`, best leads first, with a
-   path, a concrete input, and repro steps.
+   path, the class of input that reaches the sink, and how to confirm it. The deep
+   stage is framed as reachability analysis rather than exploit authoring, because
+   the exploit framing made the strongest models refuse real RCE sinks.
 
 ```bash
 python hunt.py ~/targets/some-repo --dry-run        # files, flags, cost estimate

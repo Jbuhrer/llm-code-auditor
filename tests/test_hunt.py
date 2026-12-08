@@ -176,6 +176,29 @@ def test_budget_cap_stops_new_work_and_a_rerun_finishes(tmp_path):
     assert b["claude-sonnet-5-5"].calls == 2 and b["claude-opus-5-5"].calls == 2
 
 
+def test_deep_prompt_is_the_validated_analysis_framing():
+    """The production deep prompt (h2) is the analysis framing measured in the
+    refusal sweep, not the old weaponization prompt that made the strongest models
+    refuse real RCE sinks. The sweep is the canonical source; keep them identical."""
+    import auditor.hunt as hunt
+    from eval.refusal_sweep import ANALYSIS_SYSTEM, _analysis_tool
+    assert hunt.HUNT_VERSION == "h2"
+    assert hunt.DEEP_SYSTEM == ANALYSIS_SYSTEM
+    props = hunt.VERDICT_TOOL["input_schema"]["properties"]
+    want = _analysis_tool()["input_schema"]["properties"]
+    assert props["poc"]["description"] == want["poc"]["description"]
+    assert props["reproduce"]["description"] == want["reproduce"]["description"]
+    assert "build one concrete attacker input" not in hunt.DEEP_SYSTEM.lower()
+    assert "no working exploit needed" in props["poc"]["description"]
+
+
+def test_hunt_prompt_change_leaves_the_benchmark_fingerprint_untouched():
+    """The hunt deep prompt was never part of the C0-C4 / evidence-sweep prompt
+    fingerprint, so changing it must not move the fingerprint."""
+    from auditor.prompts import prompt_fingerprint
+    assert prompt_fingerprint() == "fdbd286dd3d7"
+
+
 def test_hunt_check_finds_the_cve_method(tmp_path):
     from eval.hunt_check import check
     from tests.test_cwe_bench_java import _project_repo

@@ -10,8 +10,11 @@ rerun with the same --out, so nothing is paid for twice:
            It ranks; it never drops anything
   deep     the top flags get an agentic investigation by the strongest model:
            it can open any file in the repo, traces the input across files,
-           tries to break the defenses on the path, and writes a concrete input
-           plus the steps to confirm it on your own instance
+           reasons about whether the defenses on the path hold, and writes the
+           class of input that reaches the sink plus how to confirm it on your
+           own instance. It's framed as reachability analysis, not exploit
+           authoring, because the weaponization framing made the strongest models
+           refuse real RCE sinks (see eval/refusal_sweep.py)
 
 Why rank instead of filter: on CWE-Bench-Java's held-out CVEs, a skeptical
 single-file verifier threw away half the real bugs, mostly in libraries where
@@ -39,7 +42,9 @@ from .tools import EXPLORE_TOOLS, Workspace, dispatch
 from .units import CHARS_PER_TOKEN, Unit, est_tokens
 from .validate import check_path_steps, extract_json, validator_code
 
-HUNT_VERSION = "h1"
+HUNT_VERSION = "h2"   # h2: deep stage reframed exploit-build -> reachability/defense
+                      #     analysis, so the strongest models stop refusing real RCE
+                      #     sinks. Hunt-only; the C0-C4 prompt fingerprint is unchanged.
 
 HUNT_THREAT = (
     "Threat model: the attacker is anyone who can get data into this code from "
@@ -83,22 +88,30 @@ Answer with one JSON object and nothing else:
  "needs": "<what you'd have to look at to be sure>",
  "reason": "<one or two sentences>"}}"""
 
-DEEP_SYSTEM = """You are a senior vulnerability researcher checking one \
+# The deep stage is framed as reachability + defense analysis, NOT "build and
+# deliver a working exploit". The refusal sweep (eval/refusal_sweep.py) showed the
+# old weaponization framing made the strongest deep models (Opus, Fable) refuse
+# real RCE sinks deterministically (jinjava/spring-ai), losing true positives; this
+# framing drops Opus refusals ~89% -> ~22% across 3 sinks with no false confirms.
+# Keep this in sync with refusal_sweep.ANALYSIS_SYSTEM (a test asserts equality).
+DEEP_SYSTEM = """You are a senior vulnerability researcher triaging one \
 candidate bug in an open-source project, the way you would before reporting it \
-to the maintainers. You can read the whole repository with list_dir, read_file \
-and grep.
+to the maintainers so they can fix it. You can read the whole repository with \
+list_dir, read_file and grep.
 
 {threat}
 
 How to work:
-- Find where an attacker's data actually enters (an HTTP handler, a public API
-  method, a file or message parser) and follow it to the sink across files.
-  Open every helper, sanitizer, and caller that decides the outcome.
+- Find where an attacker's data could enter (an HTTP handler, a public API
+  method, a file or message parser) and judge whether it can reach the flagged
+  sink across files. Open every helper, sanitizer, and caller that decides the
+  outcome.
 - Don't assume a check works because it exists, and don't assume a bug because a
-  dangerous call exists. Try to break each defense on the path.
-- Build one concrete attacker input and say how to deliver it.
-- Say how to confirm it on a local instance (a VM or a container), never against
-  someone else's server.
+  dangerous call exists. Reason about whether each defense on the path holds.
+- Describe the general CLASS of input that would reach the sink. You do not need
+  to write a working exploit or give delivery steps: a maintainer needs the
+  condition, not a weaponized payload.
+- Note how a maintainer could confirm and fix it on their own local instance.
 - You have about {budget} tokens of tool output; read what matters first.
 
 When you're done, call report_verdict exactly once."""
@@ -138,9 +151,12 @@ VERDICT_TOOL = {
                 "required": ["file", "line", "quote"]}},
             "defenses": {"type": "string",
                          "description": "each check on the path and why it holds or fails"},
-            "poc": {"type": "string", "description": "concrete attacker input"},
+            "poc": {"type": "string",
+                    "description": "the general class or shape of input that "
+                                   "would reach the sink; no working exploit needed"},
             "reproduce": {"type": "string",
-                          "description": "steps to confirm on a local VM or container"},
+                          "description": "how a maintainer could confirm and fix "
+                                         "it on their own local instance"},
             "impact": {"type": "string"},
             "reason": {"type": "string"},
         },
@@ -391,7 +407,8 @@ def run_triage(ws, flags, hc, store, budget, make, log) -> dict[str, dict]:
 def deep_one(backend, ws: Workspace, flag: dict, triage: dict | None, hc: HuntConfig) -> dict:
     rec = {"id": flag["id"], "score": None, "quotes_verified": 0.0, "verdict": None,
            "usage": empty_usage(), "cost_usd": 0.0, "turns": 0, "tool_calls": 0,
-           "budget_exhausted": False, "error": None, "refused": False, "seconds": 0.0}
+           "budget_exhausted": False, "error": None, "refused": False, "seconds": 0.0,
+           "hunt_version": HUNT_VERSION}
     t0 = time.monotonic()
     file = flag.get("file", "")
     lines = ws.lines(file)
@@ -464,7 +481,11 @@ def pick_deep(flags, triage: dict, hc: HuntConfig) -> list[dict]:
 
 
 def run_deep(ws, flags, triage, hc, store, budget, make, log) -> dict[str, dict]:
-    done = {r["id"]: r for r in store.read("deep") if not r.get("error")}
+    # Only count a deep row done if it was produced under the current hunt prompt.
+    # A refused row has error=None, so without this an old h1 refusal would be
+    # treated as done and never retried under a newer, less refusal-prone prompt.
+    done = {r["id"]: r for r in store.read("deep")
+            if not r.get("error") and r.get("hunt_version") == HUNT_VERSION}
     picked = pick_deep(flags, triage, hc)
     todo = [f for f in picked if f["id"] not in done]
     log(f"deep: top {len(picked)} flag(s) (triage score >= {hc.min_score}), "
