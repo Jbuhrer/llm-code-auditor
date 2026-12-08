@@ -235,7 +235,7 @@ def hunt_units(ws: Workspace, classes, prefilter: bool = True,
     with prefilter, so are files that mention no API for the bug classes. With
     `since` (a git ref), files unchanged since that ref are skipped too, so a
     hunt can target just recent changes (a regression, a release delta)."""
-    from .prefilter import is_non_product, is_test, keep
+    from .prefilter import is_non_product, is_test, keep, lang_for
     changed = set(ws.changed_files(since)) if since else None
     units = []
     stats = {"files": 0, "tests": 0, "non_product": 0, "no_keyword": 0, "kept": 0}
@@ -249,7 +249,7 @@ def hunt_units(ws: Workspace, classes, prefilter: bool = True,
             stats["non_product"] += 1
         elif changed is not None and f not in changed:
             stats["unchanged"] += 1
-        elif prefilter and not keep("\n".join(ws.lines(f)), list(classes)):
+        elif prefilter and not keep("\n".join(ws.lines(f)), list(classes), lang_for(f)):
             stats["no_keyword"] += 1
         else:
             stats["kept"] += 1

@@ -56,7 +56,7 @@ def build_project_units(ws: Workspace, classes: list[str], prefilter: bool = Tru
     """One unit per kept file, confined to its project (a top-level folder of
     the workspace). Test code is dropped; with prefilter, so are files that never
     mention an API relevant to the classes. Returns (units, stats)."""
-    from .prefilter import keep, is_test, is_non_product
+    from .prefilter import keep, is_test, is_non_product, lang_for
     units, stats = [], {}
     for f in ws.source_files(set(exts)):
         project, _, inner = f.partition("/")
@@ -70,7 +70,7 @@ def build_project_units(ws: Workspace, classes: list[str], prefilter: bool = Tru
         if is_non_product(inner):
             s["non_product"] += 1
             continue
-        if prefilter and not keep("\n".join(ws.lines(f)), classes):
+        if prefilter and not keep("\n".join(ws.lines(f)), classes, lang_for(f)):
             continue
         s["kept"] += 1
         units.append(Unit(f, [f], root=project))

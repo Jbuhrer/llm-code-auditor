@@ -51,7 +51,8 @@ def check(repo: Path, labels: list[dict], classes: list[str], context: int = 12)
 def keyword_stats(repo: Path, labels: list[dict], classes: list[str]) -> str:
     """What each keyword costs and buys: files kept ONLY because of it (dropping
     the keyword drops exactly those), and which keywords keep each CVE's bug file."""
-    words = sorted({w for c in classes for w in KEYWORDS.get(c, [])})
+    # this tool globs *.java only, so the Java keyword table is the right one
+    words = sorted({w for c in classes for w in KEYWORDS["java"].get(c, [])})
     sole, any_hit, kept, texts = {w: 0 for w in words}, {w: 0 for w in words}, 0, {}
     for f in sorted(repo.rglob("*.java")):
         rel = f.relative_to(repo).as_posix()

@@ -92,12 +92,21 @@ full design and how it maps to RepoAudit and IRIS.
 python hunt.py ~/targets/some-repo --dry-run        # files, flags, cost estimate
 python hunt.py ~/targets/some-repo --max-usd 15     # screen, triage, deep dive
 python hunt.py ~/targets/some-repo --since v1.2.3   # only files changed since a git ref
+python hunt.py ~/targets/some-repo --exts .go       # hunt a Go repo (also .py, .js, .ts)
 ```
 
 `--since <ref>` scopes the hunt to files changed since a tag, commit, or branch, so
 you can chase a release regression instead of re-screening the whole tree. Rerun the
 same command to resume; finished work is never paid for twice, and `--max-usd` caps
 spend.
+
+**Languages.** The LLM stages read any language; the keyword pre-filter that keeps a
+hunt cheap has sink-API tables for Java, Go, Python, and JavaScript/TypeScript, keyed
+on each file's extension (`--exts`). Those tables are isolated per language, so adding
+one cannot change which Java files the filter keeps (the benchmark numbers stay fixed).
+Only Java is benchmark-backed; the other three are recall-first and unmeasured, so
+they are for hunting, not for any reported detection number. An extension with no
+table is screened without pre-filtering (same as `--no-prefilter` for those files).
 
 Hunt mode uses its own threat model and is kept strictly separate from the measured
 evaluation (it is not a benchmark configuration). It has already surfaced

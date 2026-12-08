@@ -46,7 +46,11 @@ def main():
                     help="skip deep dives on flags triage scored below this")
     ap.add_argument("--deep-effort", default=d.deep_effort)
     ap.add_argument("--workers", type=int, default=d.workers)
-    ap.add_argument("--exts", nargs="+", default=list(d.exts))
+    ap.add_argument("--exts", nargs="+", default=list(d.exts),
+                    help="source extensions to hunt (default .java). The prefilter "
+                         "has keyword tables for .java/.go/.py/.js/.jsx/.mjs/.cjs/.ts/"
+                         ".tsx; other extensions are screened without prefiltering. "
+                         "e.g. --exts .go  or  --exts .py .pyw")
     ap.add_argument("--semgrep", action="store_true", help="give the screen semgrep too")
     ap.add_argument("--no-prefilter", action="store_true",
                     help="screen every product file, not just ones using a relevant API")
