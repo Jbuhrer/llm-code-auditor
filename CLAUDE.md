@@ -46,7 +46,7 @@ Vary independently; everything else is held constant.
 
 ## Current state
 
-Built and tested offline (`pytest`, 115 tests, scripted fake model, no API calls):
+Built and tested offline (`pytest`, 117 tests, scripted fake model, no API calls):
 factor toggles and presets C0-C4, explore and fixed modes at matched budgets, the
 evidence-stage validator (plus an opt-in `execute` execution oracle), Anthropic and
 OpenAI-compatible backends, a resumable experiment runner, the report
